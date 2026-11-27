@@ -25,6 +25,10 @@ button:disabled{opacity:.45}
 #jual{font-size:24px;font-weight:700;border:2px solid var(--aksen)}
 #status,#cek{font-size:14px;margin:8px 0}
 canvas{width:100%;height:auto;margin-top:16px;border:1px solid var(--line)}
+#status.proses{color:var(--aksen);font-size:18px;font-weight:700;animation:nyala .7s ease-in-out infinite alternate}
+@keyframes nyala{from{opacity:.55}to{opacity:1;text-shadow:0 0 12px #3d8bff}}
+#batang{width:100%;height:14px;accent-color:var(--aksen)}
+@media (prefers-reduced-motion:reduce){#status.proses{animation:none}}
 </style>
 </head>
 <body>
@@ -34,8 +38,9 @@ canvas{width:100%;height:auto;margin-top:16px;border:1px solid var(--line)}
 <input type="file" id="file" accept="image/*,application/pdf">
 <label class="pilih" for="file">Pilih foto atau PDF nota</label>
 <p id="status" aria-live="polite">Pilih screenshot nota, atau isi manual di bawah.</p>
+<progress id="batang" max="100" value="0" aria-label="Proses membaca nota" hidden></progress>
 
-<label>Harga jual (Rp)<input id="jual" inputmode="numeric" placeholder="54.000"></label>
+<label>Harga jual (Rp)<input id="jual" inputmode="numeric" placeholder="Isi Harga Jual"></label>
 <label>Nama toko<input id="toko" value="Toko Saya"></label>
 <label>Produk<input id="produk"></label>
 <label>Nama pelanggan<input id="nama"></label>
@@ -171,7 +176,7 @@ async function baca(f,teks){
   const ini=++antrean;
   DATA.forEach(i=>$(i).value='');$('gol').value='';$('nominal').value='';$('ppj').value='10';$('jual').value='';
   if(f&&await f.slice(0,5).text()==='%PDF-'){
-    sibuk=true;gambar();$('status').textContent='Membaca PDF…';
+    sibuk=true;gambar();maju(10);
     try{
       const r=await bacaPdf(f);
       if(ini!==antrean)return;
@@ -185,20 +190,27 @@ async function baca(f,teks){
     const h=urai(teks);for(const i in h)$(i).value=h[i];
     isiKwh(teks);
     sibuk=false;gambar();
-    $('status').textContent='Data nota diterima. Cocokkan datanya, lalu isi harga jual.';return;
+    $('status').textContent='Selesai 100%. Data nota diterima. Cocokkan datanya, lalu isi harga jual.';return;
   }
   sibuk=true;gambar();
-  $('status').textContent='Membaca nota, tunggu sebentar…';
+  maju(1);
   let w;
   try{
-    w=await Tesseract.createWorker('eng');
+    let tahap=0,persen=1;
+    w=await Tesseract.createWorker('eng',1,{logger:m=>{
+      if(ini!==antrean)return;
+      const p=m.status!=='recognizing text'?Math.min(19,persen+2):tahap===1?20+m.progress*40:60+m.progress*39;
+      persen=Math.max(persen,p);maju(persen);
+    }});
+    tahap=1;
     const a=(await w.recognize(f)).data.text;
+    tahap=2;
     const b=(await w.recognize(await siapkan(f))).data.text;
     if(ini!==antrean)return;
     const h=urai(a),k=urai(b);
     for(const i in h){if(!$(i).value)$(i).value=h[i]||k[i]}
     isiKwh(a+'\n'+b);
-    $('status').textContent='Selesai. Cocokkan data dengan nota asli, lalu isi harga jual.';
+    $('status').textContent='Selesai 100%. Cocokkan data dengan nota asli, lalu isi harga jual.';
   }catch(err){
     if(ini===antrean)$('status').textContent='Nota gagal dibaca. Cek internet lalu pilih ulang, atau isi manual.';
   }finally{
@@ -247,7 +259,13 @@ async function terima(){
 }
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 
+function maju(p){
+  $('batang').value=p;
+  $('status').textContent=`Memproses nota… ${Math.round(p)}%`;
+}
+
 function gambar(){
+  $('batang').hidden=!sibuk;$('status').classList.toggle('proses',sibuk);
   const c=$('nota'),x=c.getContext('2d'),v=i=>$(i).value.trim();
   const jual=Number(v('jual').replace(/\D/g,''));
   const NAVY='#0a1a3f',BIRU='#0a55c9',ABU='#5d6b85';
