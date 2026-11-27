@@ -103,13 +103,30 @@ function urai(teks){
   if(meter)nomor=meter;
   const iso=teks.match(/\b(20\d\d)-(\d\d)-(\d\d)[ T]+(\d\d:\d\d)/);
   const tglIso=iso?`${iso[3]} ${'Jan Feb Mar Apr Mei Jun Jul Agu Sep Okt Nov Des'.split(' ')[iso[2]-1]} ${iso[1]}, ${iso[4]}`:'';
+  // Token yang terpotong jadi dua baris (3609-...-94 / 69-7299) disambung.
+  let sambung='';
+  if(/token|pln|listrik/i.test(teks)){
+    let kumpul='';
+    for(const b of baris){
+      kumpul=/^[\d \-–—~.]+$/.test(b)?kumpul+b.replace(/\D/g,''):'';
+      if(kumpul.length===20){sambung=grup(kumpul);break}
+    }
+  }
+  // No. Ref dua baris juga disambung.
+  let ref='';
+  const r=baris.findIndex(b=>/no\.? ?ref/i.test(b));
+  if(r>=0){
+    ref=(baris[r].match(/no\.? ?ref(?:erensi)?\b[ \t:.]*([A-Z0-9\/-]{6,})/i)||[])[1]||'';
+    const lanjut=baris[r+1]||'';
+    if(ref&&/^(?=.*\d)[A-Z0-9]{4,}$/.test(lanjut))ref+=lanjut;
+  }
   return {produk,nomor,
     nama:cari(/^[ \t]*nama(?:[ \t]+pelanggan)?(?![ \t]*(?:mitra|toko|staf|merchant|produk))[ \t]*:?[ \t]*([A-Za-z*•][A-Za-z0-9 .,'*•-]{1,40})$/im).trim(),
     idpel:cari(/id[ \t]?pel(?:anggan)?\D{0,10}?(\d{9,14})/i),
     daya:cari(/daya[ \t]*[:.]?[ \t]*((?:[A-Z0-9]{1,4}[ \t]*\/[ \t]*)?[\d.]+[ \t]*VA)\b/i),
-    token:!/token|pln|listrik/i.test(teks)?'':grup(cari(/(?<!\d)((?:\d{4}[ \t-]{0,2}){4}\d{4})(?![ \t-]?\d)/)),
-    kwh:cari(/kwh\s*[:=]?\s*(\d(?:[\d.,]*\d)?)/i),
-    sn:serial||cari(/\b(?:SN|Serial Number|No\.? ?Ref(?:erensi)?)\b[ \t:.]*([A-Z0-9\/-]{6,})/i),
+    token:sambung||(!/token|pln|listrik/i.test(teks)?'':grup(cari(/(?<!\d)((?:\d{4}[ \t-]{0,2}){4}\d{4})(?![ \t-]?\d)/))),
+    kwh:cari(/kwh\s*[:=]?\s*(\d(?:[\d.,]*\d)?)/i).replace(/^(\d+)\.(\d{1,2})$/,'$1,$2'),
+    sn:serial||ref||cari(/\b(?:SN|Serial Number|No\.? ?Ref(?:erensi)?)\b[ \t:.]*([A-Z0-9\/-]{6,})/i),
     tgl:tglIso||cari(/(\d{1,2}[ \/-](?:\d{1,2}|[A-Za-z]{3,9})[ \/-]\d{4}(?:[^\n\d]{0,6}\d{1,2}[:.]\d{2})?)/)
       .replace(/[^\dA-Za-z]+(?=\d{1,2}[:.]\d{2}$)/,', ')};
 }
@@ -137,10 +154,13 @@ function isiKwh(teks){
   const rp=r=>angka((teks.match(r)||[])[1]||'');
   const stroom=rp(/rp[ \t]*stroom[^\n]*?rp[ \t]?([\d.]+(?:,\d\d)?)/i);
   const pajak=rp(/(?:pbjt|ppj)[^\n]*?rp[ \t]?([\d.]+(?:,\d\d)?)/i);
+  // Nominal pada nama produk ("PLN Prepaid 50000") paling diutamakan.
+  const tulis=angka((teks.match(/(?:PLN(?:[ \t]*(?:Prepaid|Prabayar))?|Token(?:[ \t]+(?:Listrik|PLN))+)[ \t]+(?:Rp\.?[ \t]?)?((?:\d\.?)?\d{2,3}\.?000)\b/i)||[])[1]||'');
   let n=0;
-  if(stroom&&pajak){
+  if(stroom&&pajak)$('ppj').value=String(Math.round(pajak/stroom*1000)/10).replace('.',',');
+  if(tulis)n=tulis;
+  else if(stroom&&pajak){
     n=Math.round((stroom+pajak)/1000)*1000;
-    $('ppj').value=String(Math.round(pajak/stroom*1000)/10).replace('.',',');
   }else{
     const p=$('produk').value,m=p.match(/(\d+)[ ]?(rb|ribu|k|jt|juta)\b/i);
     n=m?m[1]*(/^j/i.test(m[2])?1e6:1000):angka((p.match(/\d{1,3}(?:\.\d{3})+/)||[])[0]||'');
