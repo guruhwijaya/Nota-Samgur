@@ -6,12 +6,13 @@
 <title>Convert Nota</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="logo-192.png">
-<meta name="theme-color" content="#0b6e69">
+<meta name="theme-color" content="#0a1a3f">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:ital,wght@0,300;0,500;0,700;1,800&display=swap" id="huruf">
 <style>
-:root{--bg:#eef1f4;--card:#fff;--ink:#17212b;--line:#c9d1da;--aksen:#0b6e69;color-scheme:light dark}
-@media (prefers-color-scheme:dark){:root{--bg:#10171d;--card:#1a242d;--ink:#e8eef3;--line:#394957;--aksen:#2aa79f}}
+:root{--bg:#eef1f4;--card:#fff;--ink:#17212b;--line:#c9d1da;--aksen:#0a55c9;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#10171d;--card:#1a242d;--ink:#e8eef3;--line:#394957;--aksen:#1b6fe8}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.5 Barlow,system-ui,sans-serif}
 main{max-width:480px;margin:auto;padding:16px}
 h1{font-size:22px;margin:4px 0 12px;text-align:center}
 #logo{display:block;width:180px;margin:auto}
@@ -72,7 +73,8 @@ function urai(teks){
     token:grup(cari(/(?<!\d)((?:\d{4}[ \t-]{0,2}){4}\d{4})(?![ \t-]?\d)/)),
     kwh:cari(/kwh\s*[:=]?\s*(\d+(?:[.,]\d+)?)/i),
     sn:cari(/\b(?:SN|Serial Number|No\.? ?Ref(?:erensi)?)\b[ \t:.]*([A-Z0-9\/-]{6,})/i),
-    tgl:cari(/(\d{1,2}[ \/-](?:\d{1,2}|[A-Za-z]{3,9})[ \/-]\d{4}(?:[^\n\d]{0,6}\d{1,2}[:.]\d{2})?)/)};
+    tgl:cari(/(\d{1,2}[ \/-](?:\d{1,2}|[A-Za-z]{3,9})[ \/-]\d{4}(?:[^\n\d]{0,6}\d{1,2}[:.]\d{2})?)/)
+      .replace(/[^\dA-Za-z]+(?=\d{1,2}[:.]\d{2}$)/,', ')};
 }
 
 // Salinan kanal biru terbalik, supaya teks putih di kotak oranye ikut terbaca.
@@ -132,46 +134,90 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(
 function gambar(){
   const c=$('nota'),x=c.getContext('2d'),v=i=>$(i).value.trim();
   const jual=Number(v('jual').replace(/\D/g,''));
-  const isi=[];let y=0;
-  function tulis(t,ukuran,tebal,jarak=14){
-    x.font=`${tebal?'bold ':''}${ukuran}px sans-serif`;
-    let s='';
-    const dorong=()=>{y+=ukuran*1.25;isi.push([s,x.font,y]);s=''};
-    for(const ch of t){
-      if(ch==='\n'){dorong();continue}
-      if(x.measureText(s+ch).width>640){
-        const n=s.lastIndexOf(' ');
-        if(n>0){const sisa=s.slice(n+1);s=s.slice(0,n);dorong();s=sisa}else dorong();
+  const NAVY='#0a1a3f',BIRU='#0a55c9',ABU='#5d6b85';
+  const F=(u,b=500,m='')=>`${m} ${b} ${u}px Barlow, sans-serif`;
+  const op=[];let y=0;
+  const teks=(t,px,py,font,warna,rata='center',maks=624)=>op.push(()=>{
+    x.font=font;x.fillStyle=warna;x.textAlign=rata;x.fillText(t,px,py,maks)});
+  const bidang=(titik,isi)=>op.push(()=>{
+    x.beginPath();titik.forEach(([a,b],i)=>i?x.lineTo(a,b):x.moveTo(a,b));x.closePath();x.fillStyle=isi;x.fill()});
+  const kotak=(px,py,l,t,r,isi,tepi)=>op.push(()=>{
+    x.beginPath();x.moveTo(px+r,py);
+    x.arcTo(px+l,py,px+l,py+t,r);x.arcTo(px+l,py+t,px,py+t,r);
+    x.arcTo(px,py+t,px,py,r);x.arcTo(px,py,px+l,py,r);x.closePath();
+    x.fillStyle=isi;x.fill();
+    if(tepi){x.setLineDash([10,7]);x.lineWidth=3;x.strokeStyle=tepi;x.stroke();x.setLineDash([])}});
+  const pecah=(t,font,maks)=>{
+    x.font=font;const hasil=[];
+    for(const alinea of t.split('\n')){
+      let b='';
+      for(const ch of alinea){
+        if(b&&x.measureText(b+ch).width>maks){
+          const n=b.lastIndexOf(' ');
+          if(n>0){hasil.push(b.slice(0,n));b=b.slice(n+1)}else{hasil.push(b);b=''}
+        }
+        b+=ch;
       }
-      s+=ch;
+      hasil.push(b);
     }
-    if(s)dorong();y+=jarak;
+    return hasil;
+  };
+  const tengah=(t,font,warna,tinggi)=>pecah(t,font,624).forEach(b=>{y+=tinggi;teks(b,360,y,font,warna)});
+
+  bidang([[0,0],[720,0],[720,14],[0,14]],NAVY);
+  bidang([[420,0],[720,0],[720,54],[480,14]],BIRU);
+  y=82;
+  bidang([[48,y],[720,y],[672,y+92],[0,y+92]],BIRU);
+  bidang([[60,y+6],[708,y+6],[660,y+86],[12,y+86]],NAVY);
+  teks((v('toko')||'Toko Saya').toUpperCase(),360,y+62,F(46,800,'italic'),'#fff','center',580);
+  y+=92;
+  if(v('tgl'))tengah(v('tgl'),F(25),ABU,42);
+  y+=22;
+  if(v('produk'))tengah(v('produk'),F(40,700),NAVY,48);
+  y+=16;
+  const baris=(label,nilai)=>{
+    if(!nilai)return;
+    x.font=F(29,700);
+    const panjang=x.measureText(nilai).width>370;
+    y+=44;teks(label,48,y,F(27),ABU,'left');
+    const isi=panjang?pecah(nilai,F(29,700),624):[nilai];
+    isi.forEach(b=>{if(panjang)y+=38;teks(b,672,y,F(29,700),NAVY,'right')});
+    bidang([[48,y+15],[672,y+15],[672,y+17],[48,y+17]],'#dfe5ef');y+=16;
+  };
+  baris('No. pelanggan',v('nomor'));
+  baris('Jumlah kWh',v('kwh'));
+  baris('SN/Ref',v('sn'));
+  if(v('token')){
+    y+=28;kotak(32,y,656,142,18,'#edf4ff',BIRU);
+    teks('Nomor token',360,y+42,F(26),BIRU);
+    teks(v('token'),360,y+108,F(54,700),NAVY,'center',610);
+    y+=142;
   }
-  const garis=()=>{tulis('- '.repeat(32).trim(),22,false,8)};
-  const logo=$('logo'),ada=logo.complete&&logo.naturalWidth;
-  y=ada?320:24;
-  tulis(v('toko')||'Toko Saya',42,true);
-  if(v('tgl'))tulis(v('tgl'),24);
-  garis();
-  if(v('produk'))tulis(v('produk'),34,true);
-  if(v('nomor'))tulis('No. pelanggan: '+v('nomor'),28);
-  if(v('token')){tulis('Nomor token',26,false,2);tulis(v('token'),42,true)}
-  if(v('kwh'))tulis('Jumlah kWh: '+v('kwh'),28);
-  if(v('sn'))tulis('SN/Ref: '+v('sn'),26);
-  garis();
-  tulis('Total bayar',28,false,2);
-  tulis(jual?'Rp'+jual.toLocaleString('id-ID'):'Rp -',54,true);
-  if(v('ket'))tulis(v('ket'),24);
-  tulis('Terima kasih',26);
-  c.height=y+30;
+  y+=28;
+  kotak(32,y,656,112,18,BIRU);
+  teks('Total bayar',60,y+68,F(30),'#fff','left');
+  teks(jual?'Rp'+jual.toLocaleString('id-ID'):'Rp -',660,y+77,F(58,800,'italic'),'#fff','right',420);
+  y+=112;
+  if(v('ket')){y+=14;tengah(v('ket'),F(26),NAVY,34)}
+  y+=66;teks('Terima kasih',360,y,F(34,800,'italic'),NAVY);
+  y+=36;teks('©SAMGUR',360,y,F(20,300),ABU);
+  y+=20;
+  bidang([[0,y+26],[260,y+26],[300,y],[720,y],[720,y+40],[0,y+40]],BIRU);
+  bidang([[0,y+40],[0,y+34],[300,y+34],[340,y+14],[720,y+14],[720,y+40]],NAVY);
+  c.height=y+40;
   x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
-  if(ada)x.drawImage(logo,210,12,300,300);
-  x.fillStyle='#000';x.textAlign='center';
-  isi.forEach(([t,font,yy])=>{x.font=font;x.fillText(t,360,yy)});
+  op.forEach(f=>f());
   const n=v('token').replace(/\D/g,'').length;
   $('cek').textContent=n&&n!==20?`Token terisi ${n} digit, token PLN seharusnya 20 digit.`:'';
   $('bagikan').disabled=$('unduh').disabled=sibuk||!jual;
 }
+
+// Gambar ulang setelah huruf selesai dimuat.
+function muatHuruf(){
+  Promise.all(['300','500','700','italic 800'].map(w=>document.fonts.load(w+' 30px Barlow'))).then(gambar).catch(()=>{});
+}
+$('huruf').addEventListener('load',muatHuruf);
+muatHuruf();
 
 document.querySelector('main').addEventListener('input',e=>{
   if(e.target.id==='file')return;
