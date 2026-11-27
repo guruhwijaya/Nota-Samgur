@@ -48,6 +48,7 @@ summary{cursor:pointer;font-weight:700;padding:12px 0;margin-top:12px}
 <label>Produk<input id="produk"></label>
 <label>Nama pelanggan<input id="nama"></label>
 <label>Nomor HP / No. meter<input id="nomor" inputmode="numeric"></label>
+<p id="prov"></p>
 <label>ID pelanggan (IDPEL)<input id="idpel" inputmode="numeric"></label>
 <label>Tarif / daya<input id="daya"></label>
 <label>Nomor token<input id="token" inputmode="numeric"></label>
@@ -308,6 +309,25 @@ async function terima(){
 }
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 
+// [nama, file logo, warna label, warna teks, awalan nomor]
+const PROVIDER=[
+  ['Telkomsel','logo-telkomsel.png','#e4002b','#fff',/^08(1[123]|2[123]|5[123])/],
+  ['Indosat','logo-indosat.png','#ffcb05','#111',/^08(1[456]|5[5-8])/],
+  ['XL','logo-xl.png','#0057b8','#fff',/^08(1[789]|59|7[78])/],
+  ['AXIS','logo-axis.png','#6f2c91','#fff',/^08(3[1238])/],
+  ['Tri','logo-tri.png','#222','#fff',/^089[5-9]/],
+  ['Smartfren','logo-smartfren.png','#d6125c','#fff',/^088[1-9]/]];
+const gambarProvider={};
+function provider(nomor){
+  const n=nomor.replace(/\D/g,'').replace(/^62/,'0');
+  if(n.length<10||n.length>14)return null;
+  const p=PROVIDER.find(p=>p[4].test(n));
+  if(p&&!gambarProvider[p[1]]){
+    const img=gambarProvider[p[1]]=new Image();img.onload=()=>gambar();img.src=p[1];
+  }
+  return p||null;
+}
+
 function maju(p){
   $('batang').value=p;
   $('status').textContent=`Memproses nota… ${Math.round(p)}%`;
@@ -357,6 +377,18 @@ function gambar(){
   if(v('tgl'))tengah(v('tgl'),F(25),ABU,42);
   y+=22;
   if(v('produk'))tengah(v('produk'),F(40,700),NAVY,48);
+  const op1=provider(v('nomor'));
+  $('prov').textContent=op1?'Provider: '+op1[0]:'';
+  if(op1){
+    const img=gambarProvider[op1[1]];
+    y+=18;
+    if(img.complete&&img.naturalWidth){
+      const k=Math.min(260/img.naturalWidth,90/img.naturalHeight),l=img.naturalWidth*k,t=img.naturalHeight*k,py=y;
+      op.push(()=>x.drawImage(img,360-l/2,py,l,t));y+=t;
+    }else{
+      kotak(250,y,220,54,27,op1[2]);teks(op1[0],360,y+38,F(30,800,'italic'),op1[3]);y+=54;
+    }
+  }
   y+=16;
   const baris=(label,nilai)=>{
     if(!nilai)return;
