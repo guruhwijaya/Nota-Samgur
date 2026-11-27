@@ -237,6 +237,10 @@ async function baca(f,teks){
     }
   }
   if(!f){
+    if(/^[^\n]+\.pdf\s*$/i.test(teks||'')){
+      sibuk=false;gambar();$('asli').hidden=true;
+      $('status').textContent='Hanya nama file yang terkirim, PDF-nya tidak ikut. Tekan "Pilih foto atau PDF nota", atau perbarui lalu instal ulang aplikasi.';return;
+    }
     const h=urai(teks);for(const i in h)$(i).value=h[i];
     isiKwh(teks);
     sibuk=false;gambar();
