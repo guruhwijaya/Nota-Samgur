@@ -29,6 +29,9 @@ canvas{width:100%;height:auto;margin-top:16px;border:1px solid var(--line)}
 @keyframes nyala{from{opacity:.55}to{opacity:1;text-shadow:0 0 12px #3d8bff}}
 #batang{width:100%;height:14px;accent-color:var(--aksen)}
 @media (prefers-reduced-motion:reduce){#status.proses{animation:none}}
+summary{cursor:pointer;font-weight:700;padding:12px 0;margin-top:12px}
+.item{border-top:1px solid var(--line);padding:10px 0;overflow-wrap:anywhere}
+.aksi{display:flex;gap:8px}
 </style>
 </head>
 <body>
@@ -68,6 +71,14 @@ canvas{width:100%;height:auto;margin-top:16px;border:1px solid var(--line)}
 <canvas id="nota" width="720" height="600"></canvas>
 <button id="bagikan" disabled>Bagikan nota</button>
 <button id="unduh" disabled>Simpan gambar</button>
+<details>
+<summary id="judul">Riwayat nota</summary>
+<input id="cari" type="search" placeholder="Cari nama, nomor, token, SN" aria-label="Cari riwayat">
+<div id="daftar"></div>
+<button id="cadang">Cadangkan riwayat</button>
+<input type="file" id="pulih" accept=".json,application/json" hidden>
+<button id="ambil">Pulihkan dari cadangan</button>
+</details>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
@@ -378,7 +389,7 @@ $('huruf').addEventListener('load',muatHuruf);
 muatHuruf();
 
 document.querySelector('main').addEventListener('input',e=>{
-  if(e.target.id==='file')return;
+  if(['file','cari','pulih'].includes(e.target.id))return;
   if(e.target.id==='jual'){const n=e.target.value.replace(/\D/g,'');e.target.value=n?Number(n).toLocaleString('id-ID'):''}
   if(['gol','nominal','ppj'].includes(e.target.id))$('kwh').value=hitung();
   if(e.target.id==='nominal'){
@@ -388,17 +399,70 @@ document.querySelector('main').addEventListener('input',e=>{
   gambar();
 });
 
+// Riwayat disimpan di HP. Untuk pindah ke database, ganti bacaRiwayat dan tulisRiwayat.
+const ISIAN=[...DATA,'jual','toko','gol','nominal','ppj'], KUNCI='convert-nota-riwayat';
+function bacaRiwayat(){
+  try{const d=JSON.parse(localStorage.getItem(KUNCI));return Array.isArray(d)?d.filter(n=>n&&typeof n==='object'):[]}catch(e){return []}
+}
+function tulisRiwayat(d){
+  try{localStorage.setItem(KUNCI,JSON.stringify(d));return true}
+  catch(e){$('status').textContent='Riwayat gagal disimpan. Memori browser penuh atau diblokir.';return false}
+}
+const sama=n=>n.token||n.sn||[n.nomor,n.produk,n.tgl].join('|');
+function catat(){
+  const n={waktu:Date.now()};ISIAN.forEach(i=>n[i]=$(i).value);
+  tulisRiwayat([n,...bacaRiwayat().filter(l=>sama(l)!==sama(n))]);tampil();
+}
+function tombol(teks,aksi){
+  const b=document.createElement('button');b.textContent=teks;b.onclick=aksi;return b;
+}
+function tampil(){
+  const semua=bacaRiwayat(),q=$('cari').value.toLowerCase().replace(/\s/g,'');
+  $('judul').textContent=`Riwayat nota (${semua.length})`;
+  $('daftar').textContent=semua.length?'':'Belum ada riwayat. Nota tercatat setelah dibagikan atau disimpan.';
+  semua.filter(n=>ISIAN.map(i=>n[i]).join('').toLowerCase().replace(/\s/g,'').includes(q)).slice(0,50).forEach(n=>{
+    const d=document.createElement('div'),aksi=document.createElement('div');
+    d.className='item';aksi.className='aksi';
+    [`${n.produk||'Nota'}, Rp${n.jual}`,[n.nama,n.nomor].filter(Boolean).join(', '),n.token||n.sn,new Date(n.waktu).toLocaleString('id-ID')]
+      .filter(Boolean).forEach(t=>{const p=document.createElement('div');p.textContent=t;d.append(p)});
+    aksi.append(tombol('Buka',()=>{
+      antrean++;sibuk=false;ISIAN.forEach(i=>$(i).value=n[i]||'');gambar();
+      $('status').textContent='Nota dari riwayat dibuka. Siap dibagikan lagi.';scrollTo(0,0);
+    }),tombol('Hapus',()=>{
+      if(confirm('Hapus nota ini dari riwayat?')){tulisRiwayat(bacaRiwayat().filter(l=>l.waktu!==n.waktu));tampil()}
+    }));
+    d.append(aksi);$('daftar').append(d);
+  });
+}
+$('cari').oninput=tampil;
+$('cadang').onclick=()=>{
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(bacaRiwayat())],{type:'application/json'}));
+  a.download='cadangan-nota.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+};
+$('ambil').onclick=()=>$('pulih').click();
+$('pulih').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{
+    const baru=JSON.parse(await f.text()).filter(n=>n&&typeof n==='object'&&n.waktu);
+    const lama=bacaRiwayat(),ada=new Set(lama.map(sama));
+    if(tulisRiwayat([...lama,...baru.filter(n=>!ada.has(sama(n)))].sort((a,b)=>b.waktu-a.waktu))){tampil();alert('Riwayat dipulihkan.')}
+  }catch(_){alert('File cadangan tidak bisa dibaca.')}
+};
+tampil();
+
 const blob=()=>new Promise(r=>$('nota').toBlob(r,'image/png'));
 async function simpan(){
   const a=document.createElement('a');
   a.href=URL.createObjectURL(await blob());a.download='nota-'+Date.now()+'.png';a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+  catat();
 }
 $('unduh').onclick=simpan;
 $('bagikan').onclick=async()=>{
   const f=new File([await blob()],'nota.png',{type:'image/png'});
   if(navigator.canShare&&navigator.canShare({files:[f]})){
-    try{await navigator.share({files:[f]})}catch(_){}
+    try{await navigator.share({files:[f]});catat()}catch(_){}
   }else{
     await simpan();$('status').textContent='HP ini belum bisa berbagi langsung, jadi gambar disimpan.';
   }
