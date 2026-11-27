@@ -32,6 +32,9 @@ canvas{width:100%;height:auto;margin-top:16px;border:1px solid var(--line)}
 summary{cursor:pointer;font-weight:700;padding:12px 0;margin-top:12px}
 .item{border-top:1px solid var(--line);padding:10px 0;overflow-wrap:anywhere}
 .aksi{display:flex;gap:8px}
+#kotakasli{max-height:60vh;overflow:auto;border:1px solid var(--line);background:#fff;color:#17212b}
+#aslifoto{display:block;width:100%}
+#aslitext{margin:0;padding:10px;white-space:pre-wrap}
 </style>
 </head>
 <body>
@@ -43,6 +46,10 @@ summary{cursor:pointer;font-weight:700;padding:12px 0;margin-top:12px}
 <p id="status" aria-live="polite">Pilih screenshot nota, atau isi manual di bawah.</p>
 <progress id="batang" max="100" value="0" aria-label="Proses membaca nota" hidden></progress>
 
+<details id="asli" open hidden>
+<summary>Nota asli (hanya terlihat olehmu)</summary>
+<div id="kotakasli"><img id="aslifoto" alt="Nota asli"><pre id="aslitext"></pre></div>
+</details>
 <label>Harga jual (Rp)<input id="jual" inputmode="numeric" placeholder="Isi Harga Jual"></label>
 <label>Nama toko<input id="toko" value="Toko Saya"></label>
 <label>Produk<input id="produk"></label>
@@ -216,6 +223,7 @@ $('file').onchange=e=>{
 
 async function baca(f,teks){
   const ini=++antrean;
+  lihatAsli(f,teks);
   DATA.forEach(i=>$(i).value='');$('gol').value='';$('nominal').value='';$('ppj').value='10';$('jual').value='';
   if(f&&await f.slice(0,5).text()==='%PDF-'){
     sibuk=true;gambar();maju(10);
@@ -326,6 +334,28 @@ function provider(nomor){
     const img=gambarProvider[p[1]]=new Image();img.onload=()=>gambar();img.src=p[1];
   }
   return p||null;
+}
+
+// Pratinjau nota asli di layar. Tidak ikut tercetak di nota hasil.
+async function lihatAsli(file,teks){
+  const ini=antrean,img=$('aslifoto');
+  if(img.src.startsWith('blob:'))URL.revokeObjectURL(img.src);
+  img.removeAttribute('src');img.hidden=true;
+  $('aslitext').textContent=file?'':teks||'';
+  $('asli').hidden=!file&&!teks;$('asli').open=true;
+  if(!file)return;
+  try{
+    let src;
+    if(await file.slice(0,5).text()==='%PDF-'){
+      pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+      const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer(),isEvalSupported:false}).promise;
+      const hal=await pdf.getPage(1),vp=hal.getViewport({scale:2}),c=document.createElement('canvas');
+      c.width=vp.width;c.height=vp.height;
+      await hal.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
+      src=c.toDataURL();
+    }else src=URL.createObjectURL(file);
+    if(ini===antrean){img.src=src;img.hidden=false}
+  }catch(e){if(ini===antrean)$('aslitext').textContent='Nota asli tidak bisa ditampilkan.'}
 }
 
 function maju(p){
@@ -476,7 +506,7 @@ function tampil(){
     [`${n.produk||'Nota'}, Rp${n.jual}`,[n.nama,n.nomor].filter(Boolean).join(', '),n.token||n.sn,new Date(n.waktu).toLocaleString('id-ID')]
       .filter(Boolean).forEach(t=>{const p=document.createElement('div');p.textContent=t;d.append(p)});
     aksi.append(tombol('Buka',()=>{
-      antrean++;sibuk=false;ISIAN.forEach(i=>$(i).value=n[i]||'');gambar();
+      antrean++;sibuk=false;lihatAsli();ISIAN.forEach(i=>$(i).value=n[i]||'');gambar();
       $('status').textContent='Nota dari riwayat dibuka. Siap dibagikan lagi.';scrollTo(0,0);
     }),tombol('Hapus',()=>{
       if(confirm('Hapus nota ini dari riwayat?')){tulisRiwayat(bacaRiwayat().filter(l=>l.waktu!==n.waktu));tampil()}
