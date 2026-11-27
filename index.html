@@ -119,24 +119,27 @@ function urai(teks){
   if(/token|pln|listrik/i.test(teks)){
     let kumpul='';
     for(const b of baris){
-      kumpul=/^[\d \-–—~.]+$/.test(b)?kumpul+b.replace(/\D/g,''):'';
+      const bersih=b.replace(/^[^\dO]+|[^\dO]+$/g,'').replace(/O/g,'0');
+      kumpul=/^\d[\d \-–—~.]*$/.test(bersih)?kumpul+bersih.replace(/\D/g,''):'';
       if(kumpul.length===20){sambung=grup(kumpul);break}
     }
   }
+  const blok=(teks.match(/stroom ?\/ ?token([\s\S]{15,60}?)no\.? ?pesanan/i)||[])[1];
+  if(!sambung&&blok&&blok.replace(/\D/g,'').length===20)sambung=grup(blok);
   // No. Ref dua baris juga disambung.
   let ref='';
   const r=baris.findIndex(b=>/no\.? ?ref/i.test(b));
   if(r>=0){
     ref=(baris[r].match(/no\.? ?ref(?:erensi)?\b[ \t:.]*([A-Z0-9\/-]{6,})/i)||[])[1]||'';
     const lanjut=baris[r+1]||'';
-    if(ref&&/^(?=.*\d)[A-Z0-9]{4,}$/.test(lanjut))ref+=lanjut;
+    if(ref&&/^(?=.*\d)[A-Z0-9]{2,}$/.test(lanjut))ref+=lanjut;
   }
   return {produk,nomor,
-    nama:cari(/^[ \t]*nama(?:[ \t]+pelanggan)?(?![ \t]*(?:mitra|toko|staf|merchant|produk))[ \t]*:?[ \t]*([A-Za-z*•][A-Za-z0-9 .,'*•-]{1,40})$/im).trim(),
+    nama:cari(/^[ \t]*nama(?:[ \t]+pelanggan)?(?![ \t]*(?:mitra|toko|staf|merchant|produk))[ \t]*[:>=\-]?[ \t]*([A-Za-z*•][A-Za-z0-9 .,'*•-]{1,40})$/im).trim(),
     idpel:cari(/id[ \t]?pel(?:anggan)?\D{0,10}?(\d{9,14})/i),
-    daya:cari(/daya[ \t]*[:.]?[ \t]*((?:[A-Z0-9]{1,4}[ \t]*\/[ \t]*)?[\d.]+[ \t]*VA)\b/i),
+    daya:cari(/daya[ \t]*[:.>=\-]?[ \t]*((?:[A-Z0-9]{1,4}[ \t]*\/[ \t]*)?[\d.]+[ \t]*VA)\b/i).replace(/\/[ \t]*0+(?=\d)/,'/'),
     token:sambung||(!/token|pln|listrik/i.test(teks)?'':grup(cari(/(?<!\d)((?:\d{4}[ \t-]{0,2}){4}\d{4})(?![ \t-]?\d)/))),
-    kwh:cari(/kwh\s*[:=]?\s*(\d(?:[\d.,]*\d)?)/i).replace(/^(\d+)\.(\d{1,2})$/,'$1,$2'),
+    kwh:cari(/kwh[\s:=>\-]*(\d(?:[\d.,]*\d)?)/i).replace(/^(\d+)\.(\d{1,2})$/,'$1,$2'),
     sn:serial||ref||cari(/\b(?:SN|Serial Number|No\.? ?Ref(?:erensi)?)\b[ \t:.]*([A-Z0-9\/-]{6,})/i),
     tgl:tglIso||cari(/(\d{1,2}[ \/-](?:\d{1,2}|[A-Za-z]{3,9})[ \/-]\d{4}(?:[^\n\d]{0,6}\d{1,2}[:.]\d{2})?)/)
       .replace(/[^\dA-Za-z]+(?=\d{1,2}[:.]\d{2}$)/,', ')};
@@ -187,6 +190,13 @@ function isiKwh(teks){
   // kWh yang tertulis 100 kali lipat (3.370,0) dikembalikan ke 33,7.
   if(kira&&Math.abs(ada/100/kira-1)<0.03)$('kwh').value=String(Math.round(ada)/100).replace('.',',');
   else if(kira&&(!ada||ada/kira<0.67||ada/kira>1.5))$('kwh').value=hitung();
+}
+
+// Foto kecil diperbesar untuk bacaan ulang kalau token belum ketemu.
+async function perbesar(file){
+  const img=await createImageBitmap(file),k=Math.max(1,Math.min(4,1600/img.width)),c=document.createElement('canvas');
+  c.width=img.width*k;c.height=img.height*k;
+  c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c;
 }
 
 // Salinan kanal biru terbalik, supaya teks putih di kotak oranye ikut terbaca.
@@ -241,7 +251,15 @@ async function baca(f,teks){
     const h=urai(a),k=urai(b);
     for(const i in h){if(!$(i).value)$(i).value=h[i]||k[i]}
     isiKwh(a+'\n'+b);
-    $('status').textContent='Selesai 100%. Cocokkan data dengan nota asli, lalu isi harga jual.';
+    const perluToken=/stroom|token|prepaid|prabayar/i.test(a+b);
+    if(perluToken&&!$('token').value){
+      const t=(await w.recognize(await perbesar(f))).data.text;
+      if(ini!==antrean)return;
+      $('token').value=urai(t).token;
+    }
+    $('status').textContent=perluToken&&!$('token').value
+      ?'Selesai, tetapi NOMOR TOKEN BELUM TERBACA. Ketik manual sebelum dikirim.'
+      :'Selesai 100%. Cocokkan data dengan nota asli, lalu isi harga jual.';
   }catch(err){
     if(ini===antrean)$('status').textContent='Nota gagal dibaca. Cek internet lalu pilih ulang, atau isi manual.';
   }finally{
