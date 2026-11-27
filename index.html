@@ -17,7 +17,7 @@ main{max-width:480px;margin:auto;padding:16px}
 h1{font-size:22px;margin:4px 0 12px;text-align:center}
 #logo{display:block;width:180px;margin:auto}
 label{display:block;font-size:14px;margin-top:10px}
-input,textarea,button,.pilih{font:inherit;width:100%;padding:11px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+input,select,textarea,button,.pilih{font:inherit;width:100%;padding:11px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
 button,.pilih{background:var(--aksen);border-color:var(--aksen);color:#fff;font-weight:600;text-align:center;cursor:pointer;margin-top:10px}
 button:disabled{opacity:.45}
 #file{position:absolute;opacity:0;width:1px;height:1px}
@@ -38,10 +38,24 @@ canvas{width:100%;height:auto;margin-top:16px;border:1px solid var(--line)}
 <label>Harga jual (Rp)<input id="jual" inputmode="numeric" placeholder="54.000"></label>
 <label>Nama toko<input id="toko" value="Toko Saya"></label>
 <label>Produk<input id="produk"></label>
-<label>Nomor HP / ID pelanggan<input id="nomor" inputmode="numeric"></label>
+<label>Nama pelanggan<input id="nama"></label>
+<label>Nomor HP / No. meter<input id="nomor" inputmode="numeric"></label>
+<label>ID pelanggan (IDPEL)<input id="idpel" inputmode="numeric"></label>
+<label>Tarif / daya<input id="daya"></label>
 <label>Nomor token<input id="token" inputmode="numeric"></label>
 <p id="cek"></p>
-<label>Jumlah kWh<input id="kwh"></label>
+<label>Golongan listrik (untuk hitung kWh)<select id="gol">
+<option value="">Pilih golongan</option>
+<option value="415">450 VA subsidi (Rp415/kWh)</option>
+<option value="605">900 VA subsidi (Rp605/kWh)</option>
+<option value="1352">900 VA non subsidi (Rp1.352/kWh)</option>
+<option value="1444.7">1.300–2.200 VA (Rp1.444,70/kWh)</option>
+<option value="1699.53">3.500 VA ke atas (Rp1.699,53/kWh)</option>
+</select></label>
+<label>Nominal token (Rp)<input id="nominal" inputmode="numeric" list="pecahan"></label>
+<datalist id="pecahan"><option value="20.000"><option value="50.000"><option value="100.000"><option value="200.000"><option value="500.000"><option value="1.000.000"><option value="5.000.000"></datalist>
+<label>Pajak listrik daerah (%)<input id="ppj" inputmode="decimal" value="10"></label>
+<label>Jumlah kWh (bisa diedit)<input id="kwh"></label>
 <label>SN / No. referensi<input id="sn"></label>
 <label>Tanggal<input id="tgl"></label>
 <label>Keterangan tambahan<textarea id="ket" rows="2"></textarea></label>
@@ -54,7 +68,7 @@ canvas{width:100%;height:auto;margin-top:16px;border:1px solid var(--line)}
 <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-const DATA=['produk','nomor','token','kwh','sn','tgl','ket'];
+const DATA=['nama','idpel','daya','produk','nomor','token','kwh','sn','tgl','ket'];
 let antrean=0, sibuk=false;
 try{$('toko').value=localStorage.getItem('toko')||'Toko Saya'}catch(e){}
 
@@ -79,12 +93,50 @@ function urai(teks){
     ||cari(/(?:tujuan|pelanggan|telepon|no\.? ?hp|nomor hp|meter)\D{0,15}?(\d{9,14})\b/i)
     ||cari(/\b(08\d{8,12})\b/);
   produk=produk.replace(/^produk\s*:?\s*/i,'').replace(/\b\d{9,14}\b/,'').trim();
+  if(/listrik prabayar|stroom/i.test(teks))produk='Token Listrik Prabayar';
+  const meter=cari(/(?:no\.?|nomor)[ \t]*meter\D{0,10}?(\d{9,14})/i);
+  if(meter)nomor=meter;
+  const iso=teks.match(/\b(20\d\d)-(\d\d)-(\d\d)[ T]+(\d\d:\d\d)/);
+  const tglIso=iso?`${iso[3]} ${'Jan Feb Mar Apr Mei Jun Jul Agu Sep Okt Nov Des'.split(' ')[iso[2]-1]} ${iso[1]}, ${iso[4]}`:'';
   return {produk,nomor,
+    nama:cari(/^[ \t]*nama(?:[ \t]+pelanggan)?(?![ \t]*(?:mitra|toko|staf|merchant|produk))[ \t]*:?[ \t]*([A-Za-z*•][A-Za-z0-9 .,'*•-]{1,40})$/im).trim(),
+    idpel:cari(/id[ \t]?pel(?:anggan)?\D{0,10}?(\d{9,14})/i),
+    daya:cari(/daya[ \t]*[:.]?[ \t]*((?:[A-Z0-9]{1,4}[ \t]*\/[ \t]*)?[\d.]+[ \t]*VA)\b/i),
     token:!/token|pln|listrik/i.test(teks)?'':grup(cari(/(?<!\d)((?:\d{4}[ \t-]{0,2}){4}\d{4})(?![ \t-]?\d)/)),
-    kwh:cari(/kwh\s*[:=]?\s*(\d+(?:[.,]\d+)?)/i),
+    kwh:cari(/kwh\s*[:=]?\s*(\d(?:[\d.,]*\d)?)/i),
     sn:serial||cari(/\b(?:SN|Serial Number|No\.? ?Ref(?:erensi)?)\b[ \t:.]*([A-Z0-9\/-]{6,})/i),
-    tgl:cari(/(\d{1,2}[ \/-](?:\d{1,2}|[A-Za-z]{3,9})[ \/-]\d{4}(?:[^\n\d]{0,6}\d{1,2}[:.]\d{2})?)/)
+    tgl:tglIso||cari(/(\d{1,2}[ \/-](?:\d{1,2}|[A-Za-z]{3,9})[ \/-]\d{4}(?:[^\n\d]{0,6}\d{1,2}[:.]\d{2})?)/)
       .replace(/[^\dA-Za-z]+(?=\d{1,2}[:.]\d{2}$)/,', ')};
+}
+
+const angka=t=>Number(String(t).replace(/\./g,'').replace(',','.'))||0;
+
+// Perkiraan: (nominal dikurangi pajak daerah) dibagi tarif per kWh.
+function hitung(){
+  const n=Number($('nominal').value.replace(/\D/g,'')),t=Number($('gol').value);
+  return n&&t?(n/(1+angka($('ppj').value)/100)/t).toFixed(1).replace('.',','):'';
+}
+
+// Nilai stroom dan pajak hanya dipakai untuk menghitung, tidak dicetak di nota.
+function isiKwh(teks){
+  if(!/token|pln|listrik/i.test(teks))return;
+  const d=$('daya').value.toUpperCase().replace(/[ .]/g,''),va=Number((d.match(/(\d+)VA/)||[])[1]);
+  if(va&&(!d.includes('/')||d.startsWith('R')))
+    $('gol').value=va===450?'415':va===900?(/^R1M|RTM/.test(d)?'1352':'605'):va===1300||va===2200?'1444.7':va>=3500?'1699.53':'';
+  const rp=r=>angka((teks.match(r)||[])[1]||'');
+  const stroom=rp(/rp[ \t]*stroom[^\n]*?rp[ \t]?([\d.]+(?:,\d\d)?)/i);
+  const pajak=rp(/(?:pbjt|ppj)[^\n]*?rp[ \t]?([\d.]+(?:,\d\d)?)/i);
+  let n=0;
+  if(stroom&&pajak){
+    n=Math.round((stroom+pajak)/1000)*1000;
+    $('ppj').value=String(Math.round(pajak/stroom*1000)/10).replace('.',',');
+  }else{
+    const p=$('produk').value,m=p.match(/(\d+)[ ]?(rb|ribu|k|jt|juta)\b/i);
+    n=m?m[1]*(/^j/i.test(m[2])?1e6:1000):angka((p.match(/\d{1,3}(?:\.\d{3})+/)||[])[0]||'');
+  }
+  if(n)$('nominal').value=n.toLocaleString('id-ID');
+  const kira=angka(hitung()),ada=angka($('kwh').value);
+  if(kira&&(!ada||ada/kira<0.67||ada/kira>1.5))$('kwh').value=hitung();
 }
 
 // Salinan kanal biru terbalik, supaya teks putih di kotak oranye ikut terbaca.
@@ -103,7 +155,7 @@ $('file').onchange=e=>{
 
 async function baca(f,teks){
   const ini=++antrean;
-  DATA.forEach(i=>$(i).value='');$('jual').value='';
+  DATA.forEach(i=>$(i).value='');$('gol').value='';$('nominal').value='';$('ppj').value='10';$('jual').value='';
   if(f&&await f.slice(0,5).text()==='%PDF-'){
     sibuk=true;gambar();$('status').textContent='Membaca PDF…';
     try{
@@ -117,6 +169,7 @@ async function baca(f,teks){
   }
   if(!f){
     const h=urai(teks);for(const i in h)$(i).value=h[i];
+    isiKwh(teks);
     sibuk=false;gambar();
     $('status').textContent='Data nota diterima. Cocokkan datanya, lalu isi harga jual.';return;
   }
@@ -130,6 +183,7 @@ async function baca(f,teks){
     if(ini!==antrean)return;
     const h=urai(a),k=urai(b);
     for(const i in h){if(!$(i).value)$(i).value=h[i]||k[i]}
+    isiKwh(a+'\n'+b);
     $('status').textContent='Selesai. Cocokkan data dengan nota asli, lalu isi harga jual.';
   }catch(err){
     if(ini===antrean)$('status').textContent='Nota gagal dibaca. Cek internet lalu pilih ulang, atau isi manual.';
@@ -232,7 +286,10 @@ function gambar(){
     isi.forEach(b=>{if(panjang)y+=38;teks(b,672,y,F(29,700),NAVY,'right')});
     bidang([[48,y+15],[672,y+15],[672,y+17],[48,y+17]],'#dfe5ef');y+=16;
   };
-  baris(/^(08|628)/.test(v('nomor'))?'No. HP':'No. pelanggan',v('nomor'));
+  baris('Nama',v('nama'));
+  baris(/^(08|628)/.test(v('nomor'))?'No. HP':v('token')?'No. meter':'No. pelanggan',v('nomor'));
+  baris('ID pelanggan',v('idpel'));
+  baris('Tarif/Daya',v('daya'));
   baris('Jumlah kWh',v('kwh'));
   baris('SN/Ref',v('sn'));
   if(v('token')){
@@ -257,6 +314,7 @@ function gambar(){
   op.forEach(f=>f());
   const n=v('token').replace(/\D/g,'').length;
   $('cek').textContent=n&&n!==20?`Token terisi ${n} digit, token PLN seharusnya 20 digit.`:'';
+  if(v('kwh')&&v('kwh')===hitung())$('cek').textContent+=' Jumlah kWh adalah hasil perkiraan.';
   $('bagikan').disabled=$('unduh').disabled=sibuk||!jual;
 }
 
@@ -270,6 +328,7 @@ muatHuruf();
 document.querySelector('main').addEventListener('input',e=>{
   if(e.target.id==='file')return;
   if(e.target.id==='jual'){const n=e.target.value.replace(/\D/g,'');e.target.value=n?Number(n).toLocaleString('id-ID'):''}
+  if(['gol','nominal','ppj'].includes(e.target.id))$('kwh').value=hitung();
   if(e.target.id==='toko')try{localStorage.setItem('toko',e.target.value)}catch(_){}
   gambar();
 });
