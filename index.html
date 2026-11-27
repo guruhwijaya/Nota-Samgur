@@ -93,7 +93,7 @@ summary{cursor:pointer;font-weight:700;padding:12px 0;margin-top:12px}
 <script>
 const $=id=>document.getElementById(id);
 const DATA=['nama','idpel','daya','produk','nomor','token','kwh','sn','tgl','ket'];
-let antrean=0, sibuk=false;
+let antrean=0, sibuk=false, infoKirim='';
 try{$('toko').value=localStorage.getItem('toko')||'Toko Saya'}catch(e){}
 
 const grup=s=>s.replace(/\D/g,'').replace(/(\d{4})(?=\d)/g,'$1 ');
@@ -239,7 +239,7 @@ async function baca(f,teks){
   if(!f){
     if(/^[^\n]+\.pdf\s*$/i.test(teks||'')){
       sibuk=false;gambar();$('asli').hidden=true;
-      $('status').textContent='Hanya nama file yang terkirim, PDF-nya tidak ikut. Tekan "Pilih foto atau PDF nota", atau perbarui lalu instal ulang aplikasi.';return;
+      $('status').textContent='Hanya nama file yang terkirim, PDF-nya tidak ikut. Tekan "Pilih foto atau PDF nota", atau perbarui lalu instal ulang aplikasi.'+(infoKirim?' Data diterima: '+infoKirim:'');return;
     }
     const h=urai(teks);for(const i in h)$(i).value=h[i];
     isiKwh(teks);
@@ -315,6 +315,8 @@ async function terima(){
   const c=await caches.open('convert-nota-bagikan');
   const f=await c.match('titipan-file'),t=await c.match('titipan-teks');
   const file=f&&await f.blob(),teks=t&&await t.text();
+  const i=await c.match('titipan-info');infoKirim=i?await i.text():'';
+  await c.delete('titipan-info');
   await c.delete('titipan-file');await c.delete('titipan-teks');
   if(file||teks)baca(file,teks);
   else $('status').textContent='Tidak ada nota yang diterima. Coba bagikan lagi.';

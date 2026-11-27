@@ -7,8 +7,11 @@ self.addEventListener('fetch',e=>{
     try{
       const d=await e.request.formData(),c=await caches.open('convert-nota-bagikan');
       await c.delete('titipan-file');await c.delete('titipan-teks');
-      const f=d.get('nota');
-      if(f&&f.size)await c.put('titipan-file',new Response(f));
+      const semua=[...d.entries()];
+      const f=(semua.find(([,v])=>typeof v!=='string'&&v.size)||[])[1];
+      if(f)await c.put('titipan-file',new Response(f));
+      const info=semua.map(([k,v])=>typeof v==='string'?k+'=teks':k+'=file '+(v.type||'tanpa jenis')+' '+v.size+' byte').join(', ');
+      await c.put('titipan-info',new Response(info||'kosong'));
       const t=[d.get('title'),d.get('text')].filter(Boolean).join('\n');
       if(t)await c.put('titipan-teks',new Response(t));
     }catch(_){}

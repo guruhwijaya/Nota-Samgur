@@ -31,9 +31,10 @@
     {
      "name": "nota",
      "accept": [
-      "image/*",
       "application/pdf",
-      ".pdf"
+      "image/*",
+      ".pdf",
+      "*/*"
      ]
     }
    ]
