@@ -1,5 +1,5 @@
 // Simpan aplikasi dan pembaca nota supaya bisa dipakai offline.
-const SIMPAN='convert-nota-offline-v1';
+const SIMPAN='convert-nota-offline-v2';
 const CDN=['cdn.jsdelivr.net','fonts.googleapis.com','fonts.gstatic.com'];
 const AWAL=['./','index.html','manifest.json','logo-192.png','logo-512.png',
   'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js',

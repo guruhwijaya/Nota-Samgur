@@ -105,7 +105,7 @@ const DATA=['kat','nama','idpel','daya','produk','nomor','token','kwh','sn','tgl
 let antrean=0, sibuk=false, infoKirim='';
 try{$('toko').value=localStorage.getItem('toko')||'Toko Saya'}catch(e){}
 
-const grup=s=>s.replace(/\D/g,'').replace(/(\d{4})(?=\d)/g,'$1 ');
+const grup=s=>s.replace(/\D/g,'').replace(/(\d{4})(?=\d)/g,'$1-');
 
 // Hanya data yang dikenali yang diambil; angka rupiah dari nota tidak pernah dibaca.
 function urai(teks){
