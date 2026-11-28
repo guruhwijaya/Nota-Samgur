@@ -171,7 +171,9 @@ function namaiProduk(){
 // Nilai stroom dan pajak hanya dipakai untuk menghitung, tidak dicetak di nota.
 function isiKwh(teks){
   if(!/token|pln|listrik/i.test(teks))return;
-  const d=$('daya').value.toUpperCase().replace(/[ .]/g,''),va=Number((d.match(/(\d+)VA/)||[])[1]);
+  // "450.00 VA" berarti 450, sedangkan "1.300 VA" berarti 1300.
+  const d=$('daya').value.toUpperCase().replace(/ /g,''),
+    va=Number(((d.match(/([\d.,]+)VA/)||[])[1]||'').replace(/[.,]00$/,'').replace(/\./g,''));
   if(va&&(!d.includes('/')||d.startsWith('R')))
     $('gol').value=va===450?'415':va===900?(/^R1M|RTM/.test(d)?'1352':'605'):va===1300||va===2200?'1444.7':va>=3500?'1699.53':'';
   const rp=r=>angka((teks.match(r)||[])[1]||'');
@@ -198,7 +200,8 @@ function isiKwh(teks){
   const kira=angka(hitung()),ada=angka($('kwh').value);
   // kWh yang tertulis 100 kali lipat (3.370,0) dikembalikan ke 33,7.
   if(kira&&Math.abs(ada/100/kira-1)<0.03)$('kwh').value=String(Math.round(ada)/100).replace('.',',');
-  else if(kira&&(!ada||ada/kira<0.67||ada/kira>1.5))$('kwh').value=hitung();
+  // kWh yang tertulis di nota selalu dipakai; perkiraan hanya mengisi yang kosong.
+  else if(kira&&!ada)$('kwh').value=hitung();
 }
 
 // Foto kecil diperbesar untuk bacaan ulang kalau token belum ketemu.
@@ -464,6 +467,9 @@ function gambar(){
   op.forEach(f=>f());
   const n=v('token').replace(/\D/g,'').length;
   $('cek').textContent=n&&n!==20?`Token terisi ${n} digit, token PLN seharusnya 20 digit.`:'';
+  const kira=angka(hitung()),ada=angka(v('kwh'));
+  if(kira&&ada&&Math.abs(ada/kira-1)>0.25)
+    $('cek').textContent+=` Jumlah kWh jauh dari perkiraan (${hitung()}), cocokkan dengan nota asli.`;
   if(v('kwh')&&v('kwh')===hitung())$('cek').textContent+=' Jumlah kWh adalah hasil perkiraan.';
   $('bagikan').disabled=$('unduh').disabled=sibuk||!jual;
 }
