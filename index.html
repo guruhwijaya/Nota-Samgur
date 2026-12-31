@@ -105,6 +105,8 @@ label>span{clip-path:none;padding-right:30px}
 .pthx{font-size:22px;text-shadow:0 0 6px #0646b7,0 2px 4px #001638}
 .pthx small{display:block;font-size:13px}
 .aksi button{flex:1;padding-inline:6px}
+.panel{display:none}
+canvas{margin-top:14px}
 </style>
 </head>
 <body>
@@ -156,10 +158,7 @@ label>span{clip-path:none;padding-right:30px}
 <button id="bagikan" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 11l8-5M8 13l8 5M5 9a3 3 0 100 6 3 3 0 000-6M18 2a3 3 0 100 6 3 3 0 000-6M18 16a3 3 0 100 6 3 3 0 000-6"/></svg>Bagikan nota</button>
 <button id="unduh" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM6 17l5-6 3 4 2-2 3 4"/></svg>Simpan gambar</button>
 </div>
-<details>
-<summary>Lihat nota yang akan dikirim</summary>
 <canvas id="nota" width="720" height="600"></canvas>
-</details>
 <details>
 <summary>Baca pintar dengan AI</summary>
 <p>Isi kunci API Gemini dari aistudio.google.com. Jika diisi, nota (termasuk data pelanggan dan harga beli) dikirim ke Google untuk dibaca. Kosongkan untuk membaca di HP saja.</p>
